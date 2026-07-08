@@ -1,0 +1,778 @@
+/* ===========================================================
+   Side Quests with My Dog
+   A magical meadow — pop the dog's thought bubble to reveal a side quest.
+   Single-screen, cosy, Pangolin throughout.
+   =========================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Chelsea+Market&family=Manrope:wght@400;500;600;700&family=Pangolin&display=swap');
+
+:root {
+  --paper:       #fdf6e9;
+  --ink:         #4a3b2a;
+  --ink-soft:    #7a6a54;
+  --bark:        #8a5a32;
+  --bark-deep:   #5e3c1f;
+  --moss:        #6f9e5a;
+  --moss-deep:   #4f7a3e;
+  --sunset:      #e9a05a;
+  --berry:       #d4694f;
+  --glass:       rgba(255, 251, 243, 0.82);
+  --glass-line:  rgba(138, 90, 50, 0.16);
+  --shadow:      rgba(74, 59, 42, 0.18);
+  --shadow-deep: rgba(74, 59, 42, 0.34);
+  --radius:      26px;
+  --font: 'Pangolin', 'Poppins', system-ui, -apple-system, sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+
+html, body {
+  height: 100%;
+  width: 100%;
+  font-family: var(--font);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+body {
+  overflow: hidden;
+  background: var(--paper);
+}
+
+/* ---------------- Stage (full-bleed meadow) ---------------- */
+.stage {
+  --vibrancy: 0;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: #cdd9b0;
+  background-image:
+    linear-gradient(to bottom, rgba(58,44,28,0.14) 0%, rgba(58,44,28,0.02) 26%, rgba(58,44,28,0.08) 64%, rgba(58,44,28,0.40) 100%),
+    url('../assets/background-spring.jpeg');
+  /* fill the screen so flower coordinates land on the real meadow */
+  background-size: cover, cover;
+  background-position: center, center 46%;
+  background-repeat: no-repeat;
+}
+@media (max-aspect-ratio: 1/1) {
+  .stage { background-position: center, center 42%; }
+}
+/* on wider (landscape) screens, centre the scene so the bottom isn't cropped */
+@media (min-aspect-ratio: 1/1) {
+  .stage { background-position: center, center center; }
+  /* the bubble's position is computed in JS (positionThought) to track the
+     dog through cover-scaling, so no static top override is needed here. */
+}
+
+/* ---------------- Scene modes ---------------- */
+/* Each mode swaps the baked background like the default day meadow.
+   Size/position are inherited from the base .stage rule above. */
+.stage[data-mode="summer"] {
+  background-image:
+    linear-gradient(to bottom, rgba(40,60,90,0.10) 0%, rgba(40,60,90,0) 30%, rgba(34,44,22,0.18) 100%),
+    url('../assets/background-summer.png');
+}
+.stage[data-mode="rainy"] {
+  background-color: #5c6675;
+  background-image:
+    linear-gradient(to bottom, rgba(38,48,62,0.30) 0%, rgba(38,48,62,0.08) 35%, rgba(28,36,48,0.34) 100%),
+    url('../assets/background-rainy.png');
+}
+.stage[data-mode="windy"] {
+  background-image:
+    linear-gradient(to bottom, rgba(58,70,92,0.12) 0%, rgba(58,70,92,0) 30%, rgba(34,44,22,0.18) 100%),
+    url('../assets/background-windy.png');
+}
+.stage[data-mode="night"] {
+  background-color: #0b1428;
+  background-image:
+    linear-gradient(to bottom, rgba(6,10,22,0.32) 0%, rgba(6,10,22,0.05) 28%, rgba(6,10,22,0.26) 66%, rgba(4,7,16,0.60) 100%),
+    url('../assets/background-night.png');
+}
+/* the title + glass card + journal take on each scene's dominant hue */
+body[data-mode="meadow"] { --title: rgba(247, 250, 205, 1); --card: rgba(206, 222, 150, 0.34); --ink-card: #33420f; }
+body[data-mode="summer"] { --title: rgba(255, 232, 168, 1); --card: rgba(252, 214, 138, 0.34); --ink-card: #5b3a08; }
+body[data-mode="windy"]  { --title: rgba(224, 246, 238, 1); --card: rgba(184, 222, 208, 0.34); --ink-card: #123f35; }
+body[data-mode="rainy"]  { --title: rgba(228, 240, 252, 1); --card: rgba(190, 210, 232, 0.36); --ink-card: #1c3144; }
+body[data-mode="night"]  { --title: rgba(200, 216, 255, 0.86); --card: rgba(96, 118, 180, 0.34); --ink-card: #eaf0ff; }
+.stage[data-mode="night"] .brand { text-shadow: 0 1px 8px rgba(0,0,0,0.6); }
+.stage[data-mode="night"] .field-hint { background: rgba(10, 16, 30, 0.5); }
+
+/* topbar buttons */
+.topbar__actions { display: inline-flex; align-items: center; gap: 0.55rem; }
+
+/* hover/focus tooltip for the icon buttons */
+.has-tip { position: relative; }
+.has-tip::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 9px);
+  right: 0;
+  white-space: nowrap;
+  font-family: var(--font);
+  font-size: 0.78rem;
+  color: #fff;
+  background: rgba(26, 30, 44, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  padding: 0.36rem 0.62rem;
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transform: translateY(-4px);
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+  z-index: 40;
+}
+.has-tip:hover::after,
+.has-tip:focus-visible::after { opacity: 1; transform: translateY(0); }
+.theme-btn {
+  font-family: var(--font);
+  font-size: 1.45rem;
+  line-height: 1;
+  color: var(--bark-deep);
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border-radius: 999px;
+  width: 54px; height: 54px;
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 6px 16px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.45);
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+.theme-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px var(--shadow-deep), inset 0 1px 0 rgba(255,255,255,0.45); }
+
+/* scene picker popover — next to the diary icon, opens downward */
+.mode-switch { position: relative; }
+.mode-menu {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.4rem;
+  background: rgba(22, 28, 40, 0.82);
+  border: 1px solid rgba(140, 190, 255, 0.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 16px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
+  animation: panelIn 0.22s cubic-bezier(0.22,1,0.36,1) both;
+}
+.mode-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  font-family: var(--font);
+  font-size: 0.98rem;
+  color: #f3f1ea;
+  background: none;
+  border: none;
+  border-radius: 11px;
+  padding: 0.5rem 0.9rem 0.5rem 0.6rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.16s;
+}
+.mode-opt:hover { background: rgba(140, 190, 255, 0.18); }
+.mode-opt__icon { font-size: 1.1rem; width: 1.5rem; text-align: center; }
+.mode-opt[aria-checked="true"] {
+  background: rgba(120, 170, 255, 0.26);
+  color: #fff;
+}
+.mode-opt[aria-checked="true"]::after {
+  content: "✓";
+  margin-left: auto;
+  font-size: 0.9rem;
+  color: #bcd6ff;
+}
+
+/* ---------------- Topbar ---------------- */
+.topbar {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;    /* keep the action buttons on the right */
+  padding: clamp(0.8rem, 2.5vw, 1.3rem) clamp(1rem, 4vw, 2rem);
+}
+.brand {
+  position: absolute;           /* centre across the whole bar, sit near the top */
+  left: 50%;
+  top: calc(0.5rem + 60px);
+  transform: translateX(-50%);
+  display: block;
+  width: min(92vw, 16ch);
+  text-align: center;           /* wrap like a book title */
+  pointer-events: none;         /* never block the buttons it may pass under */
+  font-family: 'Chelsea Market', var(--font);
+  font-size: clamp(2rem, 7.5vw, 4rem);
+  line-height: 1.06;
+  color: var(--title, rgba(255, 248, 236, 0.6));
+  transition: color 0.4s ease;
+  /* soft halo that lifts the title off the bright daytime scenes without
+     reading as a heavy outline (night keeps its own shadow via its rule) */
+  text-shadow:
+    0 1px 3px rgba(48,36,18,0.45),
+    0 2px 8px rgba(48,36,18,0.35),
+    0 3px 16px rgba(48,36,18,0.3);
+}
+.brand__lead {
+  display: block;            /* first line, smaller */
+  font-size: 0.62em;
+}
+.brand__name {
+  display: block;            /* drop "Mango?" onto its own line */
+  font-size: 1.5em;          /* larger than the rest of the title */
+  line-height: 1.02;
+}
+.journal-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: var(--font);
+  font-size: 1.45rem;
+  line-height: 1;
+  height: 54px;
+  color: var(--bark-deep);
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border-radius: 999px;
+  padding: 0 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 6px 16px var(--shadow), inset 0 1px 0 rgba(255,255,255,0.45);
+  transition: transform 0.18s, box-shadow 0.18s;
+}
+.journal-btn:hover { transform: translateY(-2px); box-shadow: 0 10px 22px var(--shadow-deep), inset 0 1px 0 rgba(255,255,255,0.45); }
+.journal-btn__count {
+  min-width: 20px; height: 20px; padding: 0 6px;
+  font-size: 0.72rem; color: #fff8ec; background: var(--berry);
+  border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* ---------------- The dog's thought bubble ---------------- */
+.field {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  transition: opacity 0.4s ease;
+}
+.stage.card-open .field { opacity: 0.4; pointer-events: none; }
+
+/* the floating thought bubble over the dog */
+.thought {
+  --w: clamp(220px, 37vw, 380px);
+  position: absolute;
+  width: var(--w);
+  aspect-ratio: 3 / 2; /* match the bubble PNG (1536×1024) so it isn't letterboxed */
+  transform: translate(-50%, -50%) scale(var(--s, 1));
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  z-index: 2;
+  transition: transform 0.25s cubic-bezier(0.22,1,0.36,1), filter 0.25s;
+  animation: thoughtIn 0.55s cubic-bezier(0.22,1,0.36,1) both;
+}
+.thought:hover, .thought:focus-visible {
+  --s: 1.06; outline: none;
+  filter: drop-shadow(0 6px 14px rgba(40,40,70,0.28));
+}
+@keyframes thoughtIn {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.2); }
+  60%  { opacity: 1; transform: translate(-50%,-50%) scale(1.08); }
+  100% { transform: translate(-50%,-50%) scale(1); }
+}
+
+/* gentle bob */
+.thought__in {
+  position: absolute;
+  inset: 0;
+  animation: thoughtBob 4.5s ease-in-out infinite;
+}
+@keyframes thoughtBob { 50% { transform: translateY(-7px); } }
+
+.thought__bubble {
+  position: absolute;
+  inset: 0;
+  background: url('../assets/thought-bubble.png') center / contain no-repeat;
+  transform: scaleX(-1); /* mirror the bubble horizontally */
+  filter: drop-shadow(0 6px 14px rgba(40,40,70,0.38));
+}
+/* the cute sticker the dog is dreaming of */
+.thought__sticker {
+  position: absolute;
+  left: 50%;
+  top: 41%;
+  transform: translate(-50%,-50%) rotate(-6deg);
+  font-size: calc(var(--w) * 0.22);
+  line-height: 1;
+  /* soft grey shadow behind the envelope */
+  filter: drop-shadow(0 4px 12px rgba(90, 90, 100, 0.65));
+  animation: stickerWiggle 3s ease-in-out infinite;
+}
+.thought__letter { display: block; }
+/* a little dog "stamp" centered on the envelope */
+.thought__stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  font-size: 0.5em;
+  transform: translate(-50%, -50%) rotate(12deg);
+  filter: drop-shadow(0 1px 1.5px rgba(40,40,70,0.35));
+}
+@keyframes stickerWiggle {
+  0%, 100% { transform: translate(-50%,-50%) rotate(-7deg); }
+  50%      { transform: translate(-50%,-50%) rotate(7deg); }
+}
+
+/* pop! the bubble swells and fades */
+.thought.poofing { z-index: 4; animation: thoughtPoof 0.42s ease-in forwards; }
+.thought.poofing .thought__in { animation: none; }
+@keyframes thoughtPoof {
+  0%   { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%,-50%) scale(1.5); filter: blur(3px); }
+}
+
+/* the puff of little clouds left behind */
+.poof {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,255,255,0.95) 0%, rgba(232,238,252,0.6) 55%, rgba(232,238,252,0) 75%);
+  pointer-events: none;
+  z-index: 4;
+  animation: poofPop 0.55s ease-out forwards;
+}
+@keyframes poofPop {
+  0%   { transform: rotate(var(--a)) translateX(2px) scale(0.3); opacity: 0; }
+  30%  { opacity: 0.95; }
+  100% { transform: rotate(var(--a)) translateX(var(--d)) scale(var(--p, 1)); opacity: 0; }
+}
+
+/* a cheerful "Woof!" that bursts from the bubble when it's popped */
+.woof {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 5;
+  pointer-events: none;
+  font-family: var(--font);
+  font-weight: 800;
+  font-size: clamp(30px, 5.2vw, 60px);
+  color: #fff8e7;
+  letter-spacing: 0.5px;
+  text-shadow: 0 2px 0 #c98a3a, 0 5px 12px rgba(40,30,10,0.45);
+  white-space: nowrap;
+  animation: woofPop 0.95s cubic-bezier(0.22,1,0.36,1) forwards;
+}
+@keyframes woofPop {
+  0%   { opacity: 0; transform: translate(-50%,-50%) scale(0.3) rotate(-10deg); }
+  25%  { opacity: 1; transform: translate(-50%,-60%) scale(1.18) rotate(-5deg); }
+  55%  { opacity: 1; transform: translate(-50%,-80%) scale(1)    rotate(-2deg); }
+  100% { opacity: 0; transform: translate(-50%,-112%) scale(0.96) rotate(0deg); }
+}
+
+/* ---------------- Field hint ---------------- */
+/* bottom dock holding the weather changer + the invitation pill */
+.scene-dock {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(1.1rem, 4vh, 2.2rem);
+  transform: translateX(-50%);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 94vw;
+}
+
+.field-hint {
+  pointer-events: none;
+  background: rgba(74, 59, 42, 0.36);
+  color: #fff8ec;
+  font-size: clamp(0.85rem, 2.4vw, 0.98rem);
+  padding: 0.42rem 1.1rem;
+  border-radius: 999px;
+  backdrop-filter: blur(4px);
+  text-shadow: 0 1px 6px rgba(74,59,42,0.5);
+  animation: hintPulse 2.8s ease-in-out infinite;
+  text-align: center;
+  max-width: 90vw;
+}
+@keyframes hintPulse { 50% { opacity: 0.66; } }
+
+/* ---------------- Focus / quest card ---------------- */
+.focus {
+  position: relative;
+  z-index: 6;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem clamp(1rem, 5vw, 2rem) clamp(1.4rem, 5vh, 3rem);
+  min-height: 0;
+  pointer-events: none;        /* let flowers receive clicks when idle */
+}
+.panel {
+  pointer-events: auto;
+  width: min(94vw, 440px);
+  font-family: 'Chelsea Market', system-ui, -apple-system, sans-serif;
+  color: var(--ink-card, #3a2f22);
+  background:
+    linear-gradient(135deg, rgba(255,255,255,0.34), rgba(255,255,255,0.12)),
+    var(--card, rgba(255,255,255,0.24));
+  border: 1px solid rgba(255,255,255,0.55);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border-radius: 26px 20px 28px 18px / 20px 28px 18px 26px;
+  box-shadow:
+    0 22px 50px rgba(31, 38, 60, 0.30),
+    inset 0 1px 0 rgba(255,255,255,0.6);
+  padding: 22px;
+  transition: background-color 0.4s ease, color 0.4s ease;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  position: relative;
+  max-height: 82dvh;
+  overflow-y: auto;
+  animation: cardIn 0.5s cubic-bezier(0.22,1,0.36,1) both;
+}
+@keyframes panelIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+/* the letter settles at a playful little tilt */
+@keyframes cardIn {
+  from { opacity: 0; transform: translateY(16px) scale(0.96) rotate(-1.4deg); }
+  to   { opacity: 1; transform: translateY(0) scale(1) rotate(-0.7deg); }
+}
+.uncover {
+  font-size: 0.9rem;
+  color: inherit;
+  opacity: 0.8;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.dismiss {
+  position: absolute; top: 0.7rem; right: 0.7rem;
+  width: 32px; height: 32px;
+  border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: inherit; opacity: 0.85;
+  font-family: inherit; font-size: 0.95rem; line-height: 1;
+  cursor: pointer; display: grid; place-items: center;
+  transition: background 0.2s, opacity 0.2s; z-index: 2;
+}
+.dismiss:hover { background: rgba(255, 255, 255, 0.45); opacity: 1; }
+
+.quest { display: flex; flex-direction: column; align-items: center; gap: 0.6rem; padding: 1.1rem 0.6rem 1.4rem; }
+.quest__emoji { font-size: clamp(2.6rem, 9vw, 3.4rem); line-height: 1; }
+.quest__text {
+  font-size: clamp(1.45rem, 5.2vw, 1.95rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.22;
+  color: inherit;
+  max-width: 20ch;
+}
+.quest.pop { animation: pop 0.5s cubic-bezier(0.22,1,0.36,1); }
+.change-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-family: inherit;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 999px;
+  padding: 0.4rem 0.9rem;
+  cursor: pointer;
+  transition: background 0.16s, transform 0.16s;
+}
+.change-btn:hover { background: rgba(255, 255, 255, 0.42); transform: translateY(-1px); }
+.change-btn__ic { width: 15px; height: 15px; flex: 0 0 auto; }
+.change-btn:hover .change-btn__ic { transform: rotate(-40deg); transition: transform 0.3s; }
+@keyframes pop { 0% { transform: scale(0.9); opacity: 0; } 60% { transform: scale(1.04); opacity: 1; } 100% { transform: scale(1); } }
+
+.done-meta { font-size: 0.95rem; color: var(--moss-deep); }
+
+/* Journal entry box — shown first, before the CTA */
+.entrybox {
+  width: 100%;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--glass-line);
+}
+.quest-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.entrybox__label { font-size: 0.95rem; color: inherit; }
+.entrybox__label span { opacity: 0.65; font-size: 0.82rem; }
+.complete-mini {
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #fff;
+  background: #1a1a1a;
+  border: 1px solid rgba(0,0,0,0.6);
+  border-radius: 999px;
+  padding: 0.45rem 1.05rem;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.14);
+  transition: transform 0.16s, box-shadow 0.16s, background 0.16s;
+}
+.complete-mini:hover { transform: translateY(-1px); background: #000; box-shadow: 0 7px 16px rgba(0,0,0,0.34), inset 0 1px 0 rgba(255,255,255,0.14); }
+/* the input box: holds the note, the photo button, and the photo preview */
+.notebox {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+  padding: 0.7rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  transition: border-color 0.16s, background 0.16s;
+}
+.notebox:focus-within { border-color: rgba(255, 255, 255, 0.75); background: rgba(255, 255, 255, 0.26); }
+.notebox textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.95rem;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  min-height: 40px;
+  resize: none;
+}
+.notebox textarea:focus { outline: none; }
+/* placeholder follows the theme ink at a readable (accessible) strength */
+.notebox textarea::placeholder { color: inherit; opacity: 0.72; }
+.notebox__foot { display: flex; align-items: center; gap: 0.7rem; flex-wrap: wrap; }
+
+/* removable photo preview inside the input box */
+/* thumbnail tucked into the note area; `hidden` works because we don't force display */
+.photo-preview { position: relative; align-self: flex-start; }
+.photo-preview[hidden] { display: none; }
+.photo-preview__img {
+  max-height: 84px;
+  max-width: 100%;
+  display: block;
+  border-radius: 10px;
+  border: 1px solid rgba(255,255,255,0.5);
+  box-shadow: 0 4px 10px rgba(0,0,0,0.18);
+}
+.photo-preview__remove {
+  position: absolute;
+  top: -8px; right: -8px;
+  width: 22px; height: 22px;
+  border: none; border-radius: 50%;
+  background: rgba(20, 20, 30, 0.8);
+  color: #fff;
+  font-size: 0.72rem; line-height: 1;
+  cursor: pointer;
+  display: grid; place-items: center;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  transition: background 0.16s, transform 0.16s;
+}
+.photo-preview__remove:hover { background: var(--berry); transform: scale(1.08); }
+.filechip {
+  font-family: inherit;
+  font-size: 0.9rem; color: inherit;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 12px; padding: 0.5rem 0.9rem;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 0.4rem;
+}
+.filechip:hover { background: rgba(255, 255, 255, 0.42); }
+.capture__thumb { max-height: 56px; border-radius: 10px; box-shadow: 0 4px 10px var(--shadow); }
+
+/* visually hidden but still focusable + clickable via its <label for> */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------------- Primary CTA ---------------- */
+.primary {
+  font-family: inherit;
+  font-size: 1.05rem;
+  color: #fff8ec;
+  background: linear-gradient(145deg, var(--sunset), var(--berry));
+  border: none;
+  border-radius: 20px;
+  padding: 0.85rem 1.8rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  box-shadow: none;
+  transition: transform 0.12s, filter 0.2s;
+}
+.primary:hover { filter: brightness(1.05); }
+.primary:active { transform: translateY(2px); }
+.primary--block { width: 100%; }
+
+/* ---------------- Toast & confetti ---------------- */
+.toast {
+  position: fixed; bottom: 1.4rem; left: 50%;
+  transform: translateX(-50%) translateY(160%);
+  background: var(--bark-deep); color: #fff8ec;
+  font-size: 0.95rem; padding: 0.7rem 1.3rem;
+  border-radius: 999px; box-shadow: 0 10px 26px var(--shadow-deep);
+  z-index: 150; transition: transform 0.4s cubic-bezier(0.22,1,0.36,1);
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+.confetti {
+  position: fixed; top: -12px; width: 9px; height: 13px;
+  z-index: 145; pointer-events: none; border-radius: 2px;
+  animation: fall linear forwards;
+}
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: 0.2; } }
+
+/* ---------------- Journal drawer ---------------- */
+.scrim {
+  position: fixed; inset: 0;
+  background: rgba(40, 28, 16, 0.42);
+  backdrop-filter: blur(2px);
+  opacity: 0; transition: opacity 0.32s ease; z-index: 160;
+}
+.scrim.show { opacity: 1; }
+.drawer {
+  position: fixed; top: 0; right: 0;
+  height: 100dvh; width: min(440px, 92vw);
+  font-family: 'Chelsea Market', system-ui, -apple-system, sans-serif;
+  color: #eef1f8;
+  background:
+    linear-gradient(160deg, rgba(26,30,44,0.66), rgba(26,30,44,0.5)),
+    var(--card, rgba(40,48,70,0.4));
+  backdrop-filter: blur(24px) saturate(140%);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  border-left: 1px solid rgba(255,255,255,0.16);
+  box-shadow: -16px 0 50px rgba(0, 0, 0, 0.42);
+  z-index: 170; display: flex; flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.36s cubic-bezier(0.22,1,0.36,1);
+}
+.drawer.show { transform: translateX(0); }
+.drawer__head {
+  flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+  padding: 1.2rem 1.3rem 0.8rem; border-bottom: 1px solid rgba(255,255,255,0.16);
+}
+.drawer__title { font-size: 1.4rem; color: inherit; }
+.drawer__close {
+  font-family: var(--font); font-size: 1.1rem; color: inherit; opacity: 0.85;
+  background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.28); cursor: pointer;
+  width: 36px; height: 36px; border-radius: 50%;
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: background 0.2s, opacity 0.2s;
+}
+.drawer__close:hover { background: rgba(255,255,255,0.3); opacity: 1; }
+.drawer__stats { display: flex; gap: 0.6rem; padding: 0.9rem 1.3rem 0; }
+.drawer__stats:empty { display: none; }
+.stat {
+  flex: 1; text-align: center;
+  background: rgba(255,255,255,0.12);
+  border: 1px solid rgba(255,255,255,0.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18);
+  border-radius: 16px 12px 16px 12px / 12px 16px 12px 16px;
+  padding: 0.6rem 0.4rem;
+}
+.stat b { display: block; font-size: 1.4rem; color: inherit; }
+.stat span { font-size: 0.72rem; color: inherit; opacity: 0.75; }
+.drawer__body {
+  flex: 1 1 auto; overflow-y: auto;
+  padding: 1.4rem 1.5rem 1.9rem; -webkit-overflow-scrolling: touch;
+}
+.timeline { position: relative; padding-left: 32px; }
+/* the rail sits centred on x = 10px within the timeline */
+.timeline::before {
+  content: ""; position: absolute; left: 10px; top: 8px; bottom: 8px; width: 2px;
+  transform: translateX(-50%);
+  background: repeating-linear-gradient(currentColor 0 8px, transparent 8px 16px);
+  opacity: 0.35; border-radius: 2px;
+}
+.entry {
+  position: relative;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.2);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  border-radius: 20px 16px 22px 14px / 14px 22px 16px 20px;
+  padding: 1.3rem 1.4rem; margin-bottom: 1.25rem;
+  box-shadow: 0 6px 16px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.16);
+  animation: panelIn 0.4s ease both;
+}
+.entry::before {
+  content: ""; position: absolute; top: 1.4rem;
+  /* centre the dot on the rail: rail x = 10px; entry padding box starts at 32px + 1px border */
+  left: calc(10px - 33px); transform: translateX(-50%);
+  width: 15px; height: 15px; background: rgba(255,255,255,0.92);
+  border: 3px solid rgba(26,30,44,0.7); border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.25);
+}
+.entry__head { display: flex; gap: 0.7rem; justify-content: space-between; align-items: flex-start; padding-right: 1.6rem; }
+.entry__title {
+  margin: 0;                       /* drop the default h3 margin that misaligned the row */
+  font-size: 1.05rem; color: inherit;
+  display: flex; align-items: flex-start; gap: 0.45rem; line-height: 1.32;
+}
+.entry__date { font-size: 0.8rem; color: inherit; opacity: 0.7; white-space: nowrap; line-height: 1.32; }
+.entry__notes { margin-top: 0.45rem; font-size: 0.95rem; font-style: italic; color: inherit; opacity: 0.82; }
+.entry__photo { margin-top: 0.7rem; width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; box-shadow: 0 4px 12px var(--shadow); }
+.entry__del {
+  position: absolute; top: 1.2rem; right: 1.1rem;
+  background: none; border: none; cursor: pointer;
+  font-size: 0.9rem; opacity: 0.5; transition: opacity 0.2s; padding: 0.2rem; line-height: 1;
+}
+.entry__del:hover { opacity: 1; }
+
+.empty { text-align: center; padding: 2.5rem 1rem; color: inherit; opacity: 0.85; }
+.empty__art { font-size: 3.6rem; display: block; margin-bottom: 0.6rem; animation: bob 3s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+.empty__title { font-size: 1.3rem; color: inherit; margin-bottom: 0.4rem; }
+.empty__copy { max-width: 30ch; margin: 0 auto; font-size: 0.95rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.06ms !important; }
+}

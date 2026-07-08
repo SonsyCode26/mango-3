@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Side Quests with My Dog</title>
+  <meta name="description" content="Pop the dog's thought bubble to discover a spontaneous side quest to share together.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E💭%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="stage">
+    <header class="topbar">
+      <span class="brand"><span class="brand__lead">Whatcha wanna do today</span><span class="brand__name">buddy?</span></span>
+      <div class="topbar__actions">
+        <div class="mode-switch">
+          <button class="theme-btn has-tip" id="modeBtn" data-tip="Change the weather scene" aria-haspopup="menu" aria-expanded="false" aria-label="Change the weather scene">🌼</button>
+          <div class="mode-menu" id="modeMenu" role="menu" aria-label="Choose a scene" hidden></div>
+        </div>
+        <button class="journal-btn has-tip" id="journalBtn" data-tip="Open your adventure journal" aria-label="Open adventure journal" aria-haspopup="dialog">
+          <span class="journal-btn__icon">📖</span>
+          <span class="journal-btn__count" id="journalCount" hidden>0</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- The dog's thought bubble holds the next side quest -->
+    <div class="field" id="field" aria-label="The dog's thought bubble"></div>
+
+    <!-- Gentle invitation to explore (hides while a quest is open) -->
+    <div class="scene-dock">
+      <p class="field-hint" id="fieldHint">💭 Pop the dog's thought bubble for a side quest</p>
+    </div>
+
+    <!-- One quest at a time blooms here -->
+    <main class="focus">
+      <section class="panel" id="panel" aria-live="polite" hidden></section>
+    </main>
+  </div>
+
+  <!-- Journal (progressive disclosure) -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Adventure journal" hidden>
+    <header class="drawer__head">
+      <h2 class="drawer__title">Adventure Journal</h2>
+      <button class="drawer__close" id="drawerClose" aria-label="Close journal">✕</button>
+    </header>
+    <div class="drawer__stats" id="drawerStats"></div>
+    <div class="drawer__body" id="journalList"></div>
+  </aside>
+
+  <script src="js/quests.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
