@@ -1,5 +1,7 @@
 # Side Quests with My Dog 💭🐕
 
+**▶️ [Play it here](https://sonsycode26.github.io/mango-3/)**
+
 A tiny browser toy: pop the dog's thought bubble and get a spontaneous side quest
 to go do together. Every quest is a small, genuinely doable real-world mission —
 a sniffari, a puddle to stomp, a bench with the best view.
